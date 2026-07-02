@@ -1,0 +1,19 @@
+# Local/dev artifacts
+*.db
+*.sqlite
+*.sqlite3
+
+# Generated SQL imports
+*.sql
+skipped_comments.json
+
+# LeanCloud exports (contain personal data)
+*.tar.gz
+
+# Wrangler/local
+.wrangler/
+node_modules/
+dist/
+
+# Secrets
+.env
