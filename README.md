@@ -52,6 +52,14 @@ wrangler d1 create your-d1-database-name
 
 Copy the returned `database_id` into `wrangler.toml`.
 
+Then create the tables and indexes:
+
+```bash
+wrangler d1 execute your-d1-database-name --remote --file=schema.sql
+```
+
+> Step 7 (`import_to_d1.py`) also applies `schema.sql` automatically before importing — only needed here if you start without existing LeanCloud data, or run the import with `--dry-run`/`--skip-wrangler`.
+
 ## 4. Create the R2 bucket
 
 ```bash
@@ -82,6 +90,12 @@ python import_to_d1.py /path/to/leancloud-export.tar.gz --db-name your-d1-databa
 ```
 
 The script extracts the `.tar.gz`, generates D1 SQL files, and runs `wrangler d1 execute` for you. Any comments too large for D1 are saved to `skipped_comments.json` so you can review them later.
+
+> **Upgrading an existing deployment?** If your database was created before the `has_img_data` column and the `(url, created_at)` index existed, run the one-time performance migration:
+>
+> ```bash
+> wrangler d1 execute your-d1-database-name --remote --file=migration_perf.sql
+> ```
 
 ## 8. Point Valine at the new backend
 

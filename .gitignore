@@ -5,6 +5,8 @@
 
 # Generated SQL imports
 *.sql
+!schema.sql
+!migration_perf.sql
 skipped_comments.json
 
 # LeanCloud exports (contain personal data)

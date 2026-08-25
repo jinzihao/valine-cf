@@ -52,6 +52,14 @@ wrangler d1 create 你的-d1-数据库名
 
 命令会返回 `database_id`，把它填回 `wrangler.toml`。
 
+然后创建数据表和索引：
+
+```bash
+wrangler d1 execute 你的-d1-数据库名 --remote --file=schema.sql
+```
+
+> 第 7 步的 `import_to_d1.py` 在导入前会自动执行 `schema.sql`——只有在没有历史数据、直接全新开始，或者用 `--dry-run`/`--skip-wrangler` 运行导入脚本时，才需要在这里手动执行。
+
 ## 4. 创建 R2 存储桶
 
 ```bash
@@ -82,6 +90,12 @@ python import_to_d1.py /path/to/leancloud-export.tar.gz --db-name 你的-d1-数�
 ```
 
 脚本会自动解压 `.tar.gz`、生成 D1 SQL 文件，并调用 `wrangler d1 execute` 导入。超过 D1 单条大小限制的评论会被保存到 `skipped_comments.json`，方便后续处理。
+
+> **升级已有部署？** 如果你的数据库是在新增 `has_img_data` 列和 `(url, created_at)` 索引之前创建的，请执行一次性能迁移：
+>
+> ```bash
+> wrangler d1 execute 你的-d1-数据库名 --remote --file=migration_perf.sql
+> ```
 
 ## 8. 让 Valine 指向新后端
 

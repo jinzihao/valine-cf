@@ -63,6 +63,15 @@ async function sha1Hex(bytes: Uint8Array): Promise<string> {
   return Array.from(new Uint8Array(hash), (b) => b.toString(16).padStart(2, "0")).join("");
 }
 
+function hasMigratableImage(comment: string): boolean {
+  IMAGE_RE.lastIndex = 0;
+  let match: RegExpExecArray | null;
+  while ((match = IMAGE_RE.exec(comment)) !== null) {
+    if (MIME_TO_EXT[match[2]]) return true;
+  }
+  return false;
+}
+
 async function processCommentImages(comment: string, env: Env): Promise<string> {
   let result = "";
   let lastIndex = 0;
@@ -255,8 +264,8 @@ async function handleCreateComment(request: Request, env: Env): Promise<Response
   await env.DB.prepare(
     `INSERT INTO comments
       (object_id, comment, nick, mail, link, ua, url, ip, QQAvatar,
-       inserted_at, rid, pid, acl, created_at, updated_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+       inserted_at, rid, pid, acl, created_at, updated_at, has_img_data)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
   )
     .bind(
       oid,
@@ -273,7 +282,8 @@ async function handleCreateComment(request: Request, env: Env): Promise<Response
       (data.pid as string) ?? "",
       JSON.stringify(data.ACL ?? { "*": { read: true } }),
       ts,
-      ts
+      ts,
+      hasMigratableImage(processedComment) ? 1 : 0
     )
     .run();
 
@@ -396,8 +406,9 @@ async function handleMigrateImages(env: Env): Promise<Response> {
 }
 
 async function migrateImageBatch(env: Env): Promise<{ processed: number; updated: number; done: boolean }> {
+  // Partial index on has_img_data keeps this O(pending rows), never a full-table scan.
   const { results } = await env.DB.prepare(
-    "SELECT object_id, comment FROM comments WHERE comment LIKE '%data:%' LIMIT 50"
+    "SELECT object_id, comment FROM comments WHERE has_img_data = 1 LIMIT 50"
   ).all<{ object_id: string; comment: string }>();
 
   let processed = 0;
@@ -405,12 +416,15 @@ async function migrateImageBatch(env: Env): Promise<{ processed: number; updated
   for (const row of results || []) {
     const processedComment = await processCommentImages(row.comment, env);
     processed++;
-    if (processedComment !== row.comment) {
-      await env.DB.prepare("UPDATE comments SET comment = ? WHERE object_id = ?")
-        .bind(processedComment, row.object_id)
-        .run();
-      updated++;
-    }
+    const changed = processedComment !== row.comment;
+    if (changed) updated++;
+    // Always clear the flag (unless migratable images somehow remain) so rows
+    // are never rescanned; unsupported MIMEs get one pass too.
+    await env.DB.prepare(
+      "UPDATE comments SET comment = ?, has_img_data = ? WHERE object_id = ?"
+    )
+      .bind(processedComment, hasMigratableImage(processedComment) ? 1 : 0, row.object_id)
+      .run();
   }
 
   return { processed, updated, done: (results || []).length === 0 };
