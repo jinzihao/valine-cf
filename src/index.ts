@@ -242,12 +242,14 @@ async function handleGetComments(request: Request, env: Env): Promise<Response> 
   };
 
   if (count) {
-    const countRes = await env.DB.prepare(
-      "SELECT COUNT(*) as c FROM comments WHERE url = ? AND (rid IS NULL OR rid = '')"
+    // O(1) cached count maintained by handleCreateComment; a missing row means
+    // the url has no top-level comments (deletion is not part of the API).
+    const statsRes = await env.DB.prepare(
+      "SELECT top_count FROM url_stats WHERE url = ?"
     )
       .bind(path)
-      .first<{ c: number }>();
-    resp.count = countRes?.c ?? 0;
+      .first<{ top_count: number }>();
+    resp.count = statsRes?.top_count ?? 0;
   }
 
   return jsonResponse(resp, 200, env);
@@ -261,6 +263,7 @@ async function handleCreateComment(request: Request, env: Env): Promise<Response
   const originalComment = String(data.comment ?? "");
   const processedComment = await processCommentImages(originalComment, env);
 
+  const rid = (data.rid as string) ?? "";
   await env.DB.prepare(
     `INSERT INTO comments
       (object_id, comment, nick, mail, link, ua, url, ip, QQAvatar,
@@ -278,7 +281,7 @@ async function handleCreateComment(request: Request, env: Env): Promise<Response
       data.ip ?? "",
       data.QQAvatar ?? "",
       inserted?.iso ?? ts,
-      (data.rid as string) ?? "",
+      rid,
       (data.pid as string) ?? "",
       JSON.stringify(data.ACL ?? { "*": { read: true } }),
       ts,
@@ -286,6 +289,16 @@ async function handleCreateComment(request: Request, env: Env): Promise<Response
       hasMigratableImage(processedComment) ? 1 : 0
     )
     .run();
+
+  if (!rid) {
+    // Keep the cached top-level count for pagination in sync (atomic upsert).
+    await env.DB.prepare(
+      `INSERT INTO url_stats (url, top_count) VALUES (?, 1)
+       ON CONFLICT(url) DO UPDATE SET top_count = top_count + 1`
+    )
+      .bind((data.url as string) ?? "")
+      .run();
+  }
 
   return jsonResponse({ objectId: oid, createdAt: ts }, 201, env);
 }

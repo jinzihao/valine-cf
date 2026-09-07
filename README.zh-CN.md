@@ -91,10 +91,13 @@ python import_to_d1.py /path/to/leancloud-export.tar.gz --db-name 你的-d1-数�
 
 脚本会自动解压 `.tar.gz`、生成 D1 SQL 文件，并调用 `wrangler d1 execute` 导入。超过 D1 单条大小限制的评论会被保存到 `skipped_comments.json`，方便后续处理。
 
-> **升级已有部署？** 如果你的数据库是在新增 `has_img_data` 列和 `(url, created_at)` 索引之前创建的，请执行一次性能迁移：
+> **升级已有部署？** 如果你的数据库创建于这些优化之前，请执行对应的一次性迁移：
 >
 > ```bash
+> # has_img_data 列 + 部分索引 + (url, created_at) 复合索引
 > wrangler d1 execute 你的-d1-数据库名 --remote --file=migration_perf.sql
+> # url_stats 计数缓存（分页计数 O(1)，不再对全部评论 COUNT(*)）
+> wrangler d1 execute 你的-d1-数据库名 --remote --file=migration_count_cache.sql
 > ```
 
 ## 8. 让 Valine 指向新后端

@@ -32,3 +32,10 @@ CREATE TABLE IF NOT EXISTS counters (
     updated_at TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_counters_url ON counters(url);
+
+-- Cached top-level comment count per url, so pagination COUNT(*) is O(1)
+-- instead of scanning every comment of the page.
+CREATE TABLE IF NOT EXISTS url_stats (
+    url TEXT PRIMARY KEY,
+    top_count INTEGER NOT NULL DEFAULT 0
+);

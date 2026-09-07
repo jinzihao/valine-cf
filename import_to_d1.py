@@ -185,6 +185,13 @@ def main():
                         imported_counters += 1
 
     sql_files = []
+    if statements:
+        # Rebuild the cached top-level comment counts after all inserts.
+        statements.append(
+            "INSERT INTO url_stats (url, top_count) "
+            "SELECT url, COUNT(*) FROM comments WHERE rid IS NULL OR rid = '' GROUP BY url "
+            "ON CONFLICT(url) DO UPDATE SET top_count = excluded.top_count;"
+        )
     for i in range(0, len(statements), args.rows_per_file):
         chunk = statements[i : i + args.rows_per_file]
         lines = ["-- D1 import generated from LeanCloud export"]

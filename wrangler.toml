@@ -1,18 +1,26 @@
-name = "valine-cf"
+#name = "valine-comments"
+#name = "valine-quiz"
+name = "valine-explore"
 main = "src/index.ts"
 compatibility_date = "2024-06-28"
 
 # Replace these with your own values.
 # APP_KEY should be treated as a secret: use `wrangler secret put APP_KEY`.
 [vars]
-APP_ID = "set-your-leancloud-app-id"
+#APP_ID = "gGDiUGqvWN7OY1A3knOJdST0-gzGzoHsz"
+#APP_ID = "Y4nNcDqRP4pUvp8yGAhfZFj8-gzGzoHsz"
+APP_ID = "SaMoaQ54QzvFTopX1j6IZI7w-gzGzoHsz"
 CORS_ORIGIN = "*"
-IMAGE_BASE_URL = "https://images.example.com"
+IMAGE_BASE_URL = "https://images.valine.jinzihao.me/"
 
 [[d1_databases]]
 binding = "DB"
-database_name = "valine"
-database_id = "set-your-d1-database-id"
+#database_name = "valine-comments"
+#database_id = "1bbf704c-0900-44c2-9e2a-fc4b6ed8bced"
+#database_name = "valine-quiz"
+#database_id = "045bafdf-c7ec-4afb-a749-3789d91762ba"
+database_name = "valine-explore"
+database_id = "37e2f0c9-7369-4450-99a4-5ca8358cde22"
 
 [[r2_buckets]]
 binding = "IMAGES"
